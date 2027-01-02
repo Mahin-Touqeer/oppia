@@ -27,6 +27,7 @@ import {
 } from '@angular/core/testing';
 import {FormsModule} from '@angular/forms';
 import {WindowDimensionsService} from 'services/contextual/window-dimensions.service';
+import {GoogleChartsLoaderService} from './google-charts-loader.service';
 import {PieChartComponent} from './pie-chart.component';
 
 describe('Pie Chart component', () => {
@@ -34,6 +35,7 @@ describe('Pie Chart component', () => {
   let fixture: ComponentFixture<PieChartComponent>;
   let resizeEvent = new EventEmitter();
   let mockedChart: google.visualization.PieChart;
+  let googleChartsLoaderServiceSpy: jasmine.SpyObj<GoogleChartsLoaderService>;
 
   class MockWindowDimensionsService {
     getResizeEvent() {
@@ -42,6 +44,15 @@ describe('Pie Chart component', () => {
   }
 
   beforeEach(waitForAsync(() => {
+    googleChartsLoaderServiceSpy = jasmine.createSpyObj(
+      'GoogleChartsLoaderService',
+      ['loadCoreChartAsync']
+    );
+
+    googleChartsLoaderServiceSpy.loadCoreChartAsync.and.returnValue(
+      Promise.resolve()
+    );
+
     TestBed.configureTestingModule({
       imports: [HttpClientTestingModule, FormsModule],
       declarations: [PieChartComponent],
@@ -49,6 +60,10 @@ describe('Pie Chart component', () => {
         {
           provide: WindowDimensionsService,
           useClass: MockWindowDimensionsService,
+        },
+        {
+          provide: GoogleChartsLoaderService,
+          useValue: googleChartsLoaderServiceSpy,
         },
       ],
       schemas: [NO_ERRORS_SCHEMA],
@@ -64,8 +79,8 @@ describe('Pie Chart component', () => {
       data: 1,
     } as unknown as google.visualization.PieChart;
 
-    // This approach was choosen because spyOnProperty() doesn't work on
-    // properties that doesn't have a get access type.
+    // This approach was chosen because spyOnProperty() doesn't work on
+    // properties that don't have a get access type.
     // Without this approach the test will fail because it'll throw
     // 'Property google does not have access type get' error.
     // eslint-disable-next-line max-len
@@ -75,6 +90,7 @@ describe('Pie Chart component', () => {
       get: () => ({}),
       configurable: true,
     });
+
     component.data = [];
     component.chart = mockedChart;
     component.options = {
@@ -103,22 +119,23 @@ describe('Pie Chart component', () => {
           return mockedChart;
         },
       },
-      charts: {
-        setOnLoadCallback: (callback: () => void) => {
-          callback();
-        },
-      },
     } as unknown as typeof google);
+
     component.redrawChart();
     tick();
     component.ngAfterViewInit();
     tick();
     component.ngOnInit();
     tick();
+
+    expect(
+      googleChartsLoaderServiceSpy.loadCoreChartAsync
+    ).toHaveBeenCalled();
   }));
 
   it('should initialize afterview init', fakeAsync(() => {
     spyOn(component, 'redrawChart').and.stub();
+
     spyOnProperty(window, 'google').and.returnValue({
       visualization: {
         PieChart: class Mockdraw {
@@ -126,24 +143,19 @@ describe('Pie Chart component', () => {
           draw() {}
         },
       },
-      charts: {
-        setOnLoadCallback: (callback: () => void) => {
-          callback();
-        },
-      },
     } as unknown as typeof google);
+
     component.pieChart = {
       nativeElement: null,
     };
-    // This throws "Type 'null' is not assignable to
-    // parameter of type 'Piechart'." We need to suppress this error
-    // because of the need to test validations. This error is thrown
-    // because the chart is not initialized.
-    // @ts-ignore
+
     component.chart = null;
     component.ngAfterViewInit();
     tick();
 
+    expect(
+      googleChartsLoaderServiceSpy.loadCoreChartAsync
+    ).toHaveBeenCalled();
     expect(component.redrawChart).toHaveBeenCalled();
   }));
 
@@ -155,12 +167,8 @@ describe('Pie Chart component', () => {
           draw() {}
         },
       },
-      charts: {
-        setOnLoadCallback: (callback: () => void) => {
-          callback();
-        },
-      },
     } as unknown as typeof google);
+
     spyOn(component, 'redrawChart').and.stub();
     component.chart = mockedChart;
 
@@ -178,12 +186,8 @@ describe('Pie Chart component', () => {
           draw() {}
         },
       },
-      charts: {
-        setOnLoadCallback: (callback: () => void) => {
-          callback();
-        },
-      },
     } as unknown as typeof google);
+
     spyOn(component, 'redrawChart').and.stub();
 
     component.ngOnInit();
